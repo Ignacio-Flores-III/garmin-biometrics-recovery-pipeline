@@ -1,69 +1,75 @@
+python3 - <<'EOF'
 import pandas as pd
-import numpy as np
-import re
+import glob
 
-def parse_duration_to_minutes(val):
-    if pd.isna(val) or str(val).strip() == '--':
-        return np.nan
-    hours = re.search(r'(\d+)\s*h', str(val))
-    mins = re.search(r'(\d+)\s*min', str(val))
-    h = int(hours.group(1)) if hours else 0
-    m = int(mins.group(1)) if mins else 0
-    return h * 60 + m
+# 1. Combine all 4-week daily Sleep files (has Score, HRV Status, Quality, Body Battery, RHR)
+sleep_files = ["Sleep-2 copy.csv", "Sleep-3.csv", "Sleep-4.csv", "Sleep-5.csv"]
+sleep_dfs = []
+for f in sleep_files:
+    df = pd.read_csv(f)
+    df.rename(columns={
+        df.columns[0]: "date",
+        "Score": "sleep_score",
+        "HRV Status": "hrv_status",
+        "Quality": "sleep_quality",
+        "Body Battery": "body_battery",
+        "Resting Heart Rate": "rhr_sleep"
+    }, inplace=True)
+    sleep_dfs.append(df[["date", "sleep_score", "hrv_status", "sleep_quality", "body_battery", "Duration", "rhr_sleep"]])
 
-# 1. Load Datasets from data/ folder
-# 1. Load Datasets
-df_act = pd.read_excel('data/GARMIN ACTVITIES .xlsx', sheet_name='Activities')
-df_sleep = pd.read_excel('data/SlEEP.xlsx', sheet_name='Sleep')
-df_stress = pd.read_excel('data/STRESS.xlsx')
+sleep_all = pd.concat(sleep_dfs, ignore_index=True)
+sleep_all["date"] = pd.to_datetime(sleep_all["date"], errors="coerce")
+for col in ["sleep_score", "hrv_status", "body_battery", "rhr_sleep"]:
+    sleep_all[col] = pd.to_numeric(sleep_all[col], errors="coerce")
+sleep_all = sleep_all.dropna(subset=["date"]).drop_duplicates(subset=["date"]).sort_values("date")
 
-# 2. Process Sleep Data
-df_sleep.rename(columns={'Sleep Score 4 Weeks': 'Date'}, inplace=True)
-df_sleep['Date'] = pd.to_datetime(df_sleep['Date']).dt.date
-df_sleep['Sleep_Duration_Min'] = df_sleep['Duration'].apply(parse_duration_to_minutes)
-df_sleep['Sleep_Need_Min'] = df_sleep['Sleep Need'].apply(parse_duration_to_minutes)
-df_sleep['Sleep_Debt_Min'] = df_sleep['Sleep_Need_Min'] - df_sleep['Sleep_Duration_Min']
+# 2. Combine all 4-week daily Stress files
+stress_files = [
+    "Stress-2026-12-28 copy.csv",
+    "Stress-2026-12-28-2.csv",
+    "Stress-2026-12-28-3.csv",
+    "Stress-2026-12-28-4.csv"
+]
+stress_all = pd.concat([
+    pd.read_csv(f).rename(columns={pd.read_csv(f).columns[0]: "date", "Stress": "daily_avg_stress"})
+    for f in stress_files
+], ignore_index=True)
+stress_all["date"] = pd.to_datetime(stress_all["date"], errors="coerce")
+stress_all["daily_avg_stress"] = pd.to_numeric(stress_all["daily_avg_stress"], errors="coerce")
+stress_all = stress_all.dropna(subset=["date"]).drop_duplicates(subset=["date"])
 
-# Clean numeric columns containing '--'
-for col in ['Score', 'Resting Heart Rate', 'Body Battery', 'HRV Status']:
-    df_sleep[col] = pd.to_numeric(df_sleep[col].replace('--', np.nan), errors='coerce')
+# 3. Combine all 4-week daily Resting Heart Rate files
+rhr_files = [
+    "Resting Heart Rate-2026-12-28.csv",
+    "Resting Heart Rate-2026-12-28-2.csv",
+    "Resting Heart Rate-2026-12-28-3.csv",
+    "Resting Heart Rate-2026-12-28-4.csv"
+]
+rhr_all = pd.concat([
+    pd.read_csv(f).rename(columns={pd.read_csv(f).columns[0]: "date", "Resting Heart Rate": "resting_hr"})
+    for f in rhr_files
+], ignore_index=True)
+rhr_all["date"] = pd.to_datetime(rhr_all["date"], errors="coerce")
+rhr_all["resting_hr"] = pd.to_numeric(rhr_all["resting_hr"], errors="coerce")
+rhr_all = rhr_all.dropna(subset=["date"]).drop_duplicates(subset=["date"])
 
-sleep_clean = df_sleep[['Date', 'Score', 'Resting Heart Rate', 'Body Battery', 
-                        'HRV Status', 'Quality', 'Sleep_Duration_Min', 'Sleep_Debt_Min']].copy()
-sleep_clean.columns = ['date', 'sleep_score', 'resting_hr', 'body_battery_charge', 
-                       'hrv_status', 'sleep_quality', 'sleep_duration_min', 'sleep_debt_min']
+# 4. Merge into one clean daily biometric master
+master = sleep_all.merge(stress_all, on="date", how="outer").merge(rhr_all, on="date", how="outer")
+master["resting_hr"] = master["resting_hr"].fillna(master["rhr_sleep"])
+master.drop(columns=["rhr_sleep"], inplace=True)
+master = master.sort_values("date").reset_index(drop=True)
+master.to_csv("garmin_2026_daily_master.csv", index=False)
 
-# 3. Process Stress Data
-df_stress.rename(columns={'Unnamed: 0': 'Date', 'Stress': 'daily_avg_stress'}, inplace=True)
-df_stress['date'] = pd.to_datetime(df_stress['Date']).dt.date
-stress_clean = df_stress[['date', 'daily_avg_stress']].copy()
+print("=== DAILY BIOMETRICS SAVED: garmin_2026_daily_master.csv ===")
+print("Total days:", len(master))
+print("Date range:", master["date"].min().date(), "to", master["date"].max().date())
+print("Days with BOTH Stress & Sleep Score:", master[["daily_avg_stress", "sleep_score"]].dropna().shape[0])
+print("Days with HRV Status:", master["hrv_status"].dropna().shape[0])
 
-# 4. Process & Aggregate Activity Data
-df_act['date'] = pd.to_datetime(df_act['Date']).dt.date
-df_act['Distance'] = pd.to_numeric(df_act['Distance'], errors='coerce').fillna(0)
-
-# Normalize Swimming Distance: Convert yards to miles (1,760 yards = 1 mile)
-df_act.loc[df_act['Activity Type'] == 'Pool Swim', 'Distance'] = df_act.loc[df_act['Activity Type'] == 'Pool Swim', 'Distance'] / 1760.0
-
-df_act['Calories'] = pd.to_numeric(df_act['Calories'], errors='coerce').fillna(0)
-df_act['Aerobic TE'] = pd.to_numeric(df_act['Aerobic TE'], errors='coerce').fillna(0)
-
-act_agg = df_act.groupby('date').agg(
-    total_distance_mi=('Distance', 'sum'),
-    total_active_calories=('Calories', 'sum'),
-    max_aerobic_training_effect=('Aerobic TE', 'max'),
-    avg_workout_hr=('Avg HR', 'mean'),
-    workout_count=('Activity Type', 'count'),
-    primary_activity=('Activity Type', lambda x: x.mode()[0] if not x.empty else 'Rest')
-).reset_index()
-
-# 5. Join Datasets
-master_df = pd.merge(stress_clean, sleep_clean, on='date', how='outer')
-master_df = pd.merge(master_df, act_agg, on='date', how='outer')
-master_df['total_distance_mi'] = master_df['total_distance_mi'].fillna(0)
-master_df['workout_count'] = master_df['workout_count'].fillna(0)
-master_df.sort_values(by='date', ascending=True, inplace=True)
-
-# 6. Export Unified File for Tableau
-master_df.to_csv('garmin_unified_master.csv', index=False)
-print("Pipeline complete. Saved garmin_unified_master.csv")
+# 5. Also verify your full unmixed Activities copy.csv
+act = pd.read_csv("Activities copy.csv")
+act["Distance"] = pd.to_numeric(act["Distance"], errors="coerce").fillna(0)
+act["Calories"] = pd.to_numeric(act["Calories"].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
+print("\n=== ACTIVITIES COPY.CSV SUMMARY (UNMIXED) ===")
+print(act.groupby("Activity Type")[["Calories", "Distance"]].sum().sort_values("Calories", ascending=False))
+EOF
