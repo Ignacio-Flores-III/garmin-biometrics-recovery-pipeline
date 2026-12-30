@@ -1,0 +1,44 @@
+{
+  "date_range": {
+    "start": "2026-09-08",
+    "end": "2026-12-28",
+    "total_days": 112
+  },
+  "averages": {
+    "sleep_score": 84.41,
+    "hrv_status": 57.2,
+    "resting_hr": 48.56,
+    "daily_avg_stress": 25.26,
+    "daily_calories": 643.18
+  },
+  "correlations": {
+    "stress_vs_sleep_score": {
+      "pearson_r": -0.3571,
+      "n_days": 103
+    },
+    "stress_vs_hrv": {
+      "pearson_r": -0.0183,
+      "n_days": 100
+    },
+    "sleep_score_vs_hrv": {
+      "pearson_r": 0.1064,
+      "n_days": 101
+    },
+    "calories_vs_next_day_hrv": {
+      "pearson_r": 0.1035,
+      "n_days": 101
+    },
+    "calories_vs_next_day_rhr": {
+      "pearson_r": 0.2701,
+      "n_days": 111
+    },
+    "calories_vs_next_day_sleep": {
+      "pearson_r": -0.0774,
+      "n_days": 104
+    },
+    "acwr_vs_hrv": {
+      "pearson_r": -0.0942,
+      "n_days": 100
+    }
+  }
+}
