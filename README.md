@@ -1,5 +1,22 @@
 # Garmin Biometrics & Training Load Analytics Pipeline
+ 
+ ## Interactive Dashboard
 
+**[View Live on Tableau Public](https://public.tableau.com/app/profile/ignacio.flores7509/viz/GarminBiometricsTrainingLoadPhysiologicalRecovery/DeepDiveTrainingLoadRecovery?publish=yes)
+
+### Overview: Training Load & Physiological Recovery
+![Overview Dashboard](outputs/dashboard_overview.png)
+
+### Deep Dive: Training Load Heatmap & RHR vs. HRV Trend
+![Deep Dive Dashboard](outputs/dashboard_deep_dive.png)
+
+## Key Insights (Sep 8 – Dec 28, 2026)
+
+Across **112 days** of physiological telemetry and **151 logged workouts**, three clear patterns emerged:
+
+- **Stress impacts sleep quality more than workout volume:** Daily average stress showed a moderate inverse correlation with sleep score (**r = -0.3571**, n = 103), while active workout calories had virtually no relationship with next-day sleep (**r = -0.0774**).
+- **Heavy training days create a lagged cardiac recovery cost:** Active calories burned correlated positively with next-day resting heart rate (**r = +0.2701**, n = 111), nudging morning RHR slightly above the **48.56 bpm** baseline after high-output sessions.
+- **Balanced load progression:** The 7-day:28-day Acute:Chronic Workload Ratio (ACWR) vs. HRV remained near zero (**r = -0.0942**, n = 100), indicating consistent adaptation across a 6-day training schedule without overreaching.
 End-to-end Python ETL, feature engineering, statistical analysis, and interactive Tableau Public dashboard tracking **112 days** of daily physiological biometrics and **151 logged workouts** (Sep 8 – Dec 28, 2026).
 
 ## Key Findings (Sep–Dec 2026)
